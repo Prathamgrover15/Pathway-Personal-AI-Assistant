@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+credentials.json
+client_secret*.json
+token.json
+secret.txt
+.env
+*.wav
+*.onnx
+*.onnx.json
