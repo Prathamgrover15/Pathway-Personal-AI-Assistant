@@ -37,6 +37,7 @@ def ask(text):
     return "Sorry, I couldn't finish that."
 
 def read_notifications(said):
+    print("Inbox:", notify_server.inbox)
     wanted = [a for a in APPS if a in said] or APPS
     found = [m for m in notify_server.inbox
              if m.split("\n")[0].strip().lower() in wanted]
@@ -60,13 +61,13 @@ def wait_for_wake_word():
             buffer = np.concatenate([buffer, chunk.flatten()])[-40000:]
             segments, _ = wake_stt.transcribe(buffer, language="en", vad_filter=True)
             heard = "".join(s.text for s in segments).lower()
-            if "pathway" in "".join(c for c in heard if c.isalpha()):
+            if "friday" in "".join(c for c in heard if c.isalpha()):
                 return
 
 notify_server.start()
 
 while True:
-    print("Say 'Hey Pathway'")
+    print("Say 'Hey Friday'")
     wait_for_wake_word()
     speak("Yes?")
     text = listen()
