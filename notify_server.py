@@ -1,7 +1,9 @@
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-SECRET = "change-this-to-something-long"
+
+SECRET = open("secret.txt").read().strip()
 inbox = []
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/" + SECRET:

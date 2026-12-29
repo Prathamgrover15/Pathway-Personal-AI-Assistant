@@ -7,11 +7,6 @@ from voice import listen, speak
 import notify_server
 
 def open_website(url: str) -> str:
-    """Open a website in the browser.
-
-    Args:
-        url: Full address starting with https://
-    """
     if not url.startswith("https://"):
         return "Blocked: only https addresses."
     webbrowser.open(url)
@@ -42,7 +37,6 @@ def ask(text):
     return "Sorry, I couldn't finish that."
 
 def read_notifications(said):
-    # Read directly, so a message can't give the AI instructions
     wanted = [a for a in APPS if a in said] or APPS
     found = [m for m in notify_server.inbox
              if m.split("\n")[0].strip().lower() in wanted]
