@@ -69,6 +69,7 @@ def time_range(said):
     return start.timestamp(), end.timestamp()
 
 def read_notifications(said):
+    span = time_range(said)
     said = re.sub(r"[^a-z]", "", said)
     asked = [a for a, words in APP_WORDS.items() if any(w in said for w in words)]
     wanted = asked or list(APP_WORDS)
@@ -80,7 +81,10 @@ def read_notifications(said):
         app, title, message = (item["text"].split("\n", 2) + ["", ""])[:3]
         if app.strip().lower() not in wanted:
             continue
-        if not earlier and (item["read"] or time.time() - item["time"] > 120):
+        if span:
+            if not span[0] <= item["time"] <= span[1]:
+                continue
+        elif not earlier and (item["read"] or time.time() - item["time"] > 120):
             continue
         found = True
         sender = re.sub(r"\[.*?\]", "", title).strip() or "unknown sender"
@@ -93,7 +97,7 @@ def read_notifications(said):
 
     notify_server.save()
     if not found:
-        speak("Nothing found." if earlier else "Nothing new. You can ask for earlier notifications.")
+        speak("Nothing found." if earlier or span else "Nothing new. You can ask for earlier notifications.")
 wake_stt = WhisperModel("base.en", device="cpu", compute_type="int8")
 def wait_for_wake_word():
     buffer = np.zeros(0, dtype="float32")
