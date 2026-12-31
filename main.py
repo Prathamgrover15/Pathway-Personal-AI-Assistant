@@ -6,6 +6,8 @@ from faster_whisper import WhisperModel
 from voice import listen, speak
 import notify_server
 import re
+import time
+from datetime import datetime, timedelta
 
 APP_WORDS = {
     "instagram": ["insta"],
@@ -45,30 +47,53 @@ def ask(text):
             messages.append({"role": "tool", "tool_name": name, "content": result})
     return "Sorry, I couldn't finish that."
 
+def time_range(said):
+    s = said.replace("a.m.", "am").replace("p.m.", "pm")
+    m = re.search(r"(\d{1,2})(?::(\d\d))?(am|pm)?(?:to|and|till|until|-)"
+                  r"(\d{1,2})(?::(\d\d))?(am|pm)", s)
+    if not m:
+        return None
+    h1, m1, p1, h2, m2, p2 = m.groups()
+
+    def at(hour, minute, half):
+        hour = int(hour) % 12 + (12 if half == "pm" else 0)
+        return datetime.now().replace(hour=hour, minute=int(minute or 0),
+                                      second=0, microsecond=0)
+
+    start, end = at(h1, m1, p1 or p2), at(h2, m2, p2)
+    if start > end:
+        start -= timedelta(hours=24 if p1 else 12)
+    if "yesterday" in s or start > datetime.now():
+        start -= timedelta(days=1)
+        end -= timedelta(days=1)
+    return start.timestamp(), end.timestamp()
+
 def read_notifications(said):
     said = re.sub(r"[^a-z]", "", said)
-    asked = [app for app, words in APP_WORDS.items()
-             if any(w in said for w in words)]
+    asked = [a for a, words in APP_WORDS.items() if any(w in said for w in words)]
     wanted = asked or list(APP_WORDS)
+    earlier = any(w in said for w in ["earlier", "older", "previous", "all"])
+    notify_server.save()  # drops anything over a day old
     found = False
 
-    for m in list(notify_server.inbox):
-        app, title, message = (m.split("\n", 2) + ["", ""])[:3]
-        app = app.strip()
-        if app.lower() not in wanted:
+    for item in list(notify_server.inbox):
+        app, title, message = (item["text"].split("\n", 2) + ["", ""])[:3]
+        if app.strip().lower() not in wanted:
+            continue
+        if not earlier and (item["read"] or time.time() - item["time"] > 120):
             continue
         found = True
         sender = re.sub(r"\[.*?\]", "", title).strip() or "unknown sender"
-        low = m.lower()
+        low = item["text"].lower()
         if "otp" in low or "verification code" in low or "ओटीपी" in low:
             speak(f"{app} verification code. Check your phone.")
         else:
             speak(f"{app}, from {sender}. {message}")
-        notify_server.inbox.remove(m)
+        item["read"] = True
 
+    notify_server.save()
     if not found:
-        speak(f"No new notifications from {' or '.join(asked)}." if asked
-              else "No new notifications.")
+        speak("Nothing found." if earlier else "Nothing new. You can ask for earlier notifications.")
 wake_stt = WhisperModel("base.en", device="cpu", compute_type="int8")
 def wait_for_wake_word():
     buffer = np.zeros(0, dtype="float32")

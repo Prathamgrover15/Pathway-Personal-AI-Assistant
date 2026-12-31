@@ -1,4 +1,4 @@
-import json, os, threading
+import json, os, threading, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 SECRET = open("secret.txt").read().strip()
@@ -6,9 +6,11 @@ FILE = "inbox.json"
 inbox = []
 if os.path.exists(FILE):
     with open(FILE, encoding="utf-8") as f:
-        inbox = json.load(f)
+        inbox = [m if isinstance(m, dict) else {"text": m, "time": time.time(), "read": False}
+                 for m in json.load(f)]
 
 def save():
+    inbox[:] = [m for m in inbox if time.time() - m["time"] < 86400][-200:]
     with open(FILE, "w", encoding="utf-8") as f:
         json.dump(inbox, f, ensure_ascii=False)
 
@@ -19,11 +21,10 @@ class Handler(BaseHTTPRequestHandler):
         else:
             size = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(size).decode("utf-8", "ignore")
-            new = [p.strip() for p in body.split("###") if p.strip()]
-            inbox.extend(new)
-            del inbox[:-200]
+            for p in body.split("###"):
+                if p.strip():
+                    inbox.append({"text": p.strip(), "time": time.time(), "read": False})
             save()
-            print("Received from:", [p.splitlines()[0] for p in new])
             self.send_response(200)
         self.end_headers()
 
