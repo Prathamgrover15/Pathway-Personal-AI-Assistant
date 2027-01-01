@@ -34,7 +34,7 @@ def ask(text):
     ]
     for _ in range(3):
         msg = ollama.chat(model="qwen3.5:4b", messages=messages,
-                          tools=list(TOOLS.values()), think=False).message
+                          tools=list(TOOLS.values()), think=False,keep_alive="30m").message
         messages.append(msg)
         if not msg.tool_calls:
             return msg.content
@@ -81,10 +81,12 @@ def read_notifications(said):
         app, title, message = (item["text"].split("\n", 2) + ["", ""])[:3]
         if app.strip().lower() not in wanted:
             continue
+        if item["read"] and "again" not in said:
+            continue
         if span:
             if not span[0] <= item["time"] <= span[1]:
                 continue
-        elif not earlier and (item["read"] or time.time() - item["time"] > 120):
+        elif not earlier and time.time() - item["time"] > 120:
             continue
         found = True
         sender = re.sub(r"\[.*?\]", "", title).strip() or "unknown sender"
